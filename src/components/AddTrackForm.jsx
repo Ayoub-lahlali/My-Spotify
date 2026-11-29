@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { DEFAULT_COVER, getYouTubeId } from "../utils/youtube";
-import { saveAudioFile } from "../utils/audioStorage";
+import { saveAudioFile, saveCoverImage } from "../utils/audioStorage";
 
 export default function AddTrackForm({
   onAddTrack,
+  onAddMultipleTracks,
   onBackHome,
   formError,
   setFormError,
@@ -13,18 +14,25 @@ export default function AddTrackForm({
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const [mediaUrl, setMediaUrl] = useState("");
-  const [audioFile, setAudioFile] = useState(null);
-  const [cover, setCover] = useState("");
+  const [audioFiles, setAudioFiles] = useState([]);
+  const [coverFile, setCoverFile] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const handleFileChange = (e) => {
-    const file = e.target.files?.[0] || null;
-    setAudioFile(file);
+    const files = Array.from(e.target.files || []);
+    setAudioFiles(files);
 
-    if (file && !title.trim()) {
-      const cleanName = file.name.replace(/\.[^/.]+$/, "");
+    if (files.length === 1 && !title.trim()) {
+      const cleanName = files[0].name.replace(/\.[^/.]+$/, "");
       setTitle(cleanName);
+    } else if (files.length > 1) {
+      setTitle("");
     }
+  };
+
+  const handleCoverChange = (e) => {
+    const file = e.target.files?.[0] || null;
+    setCoverFile(file);
   };
 
   const handleSubmit = async (e) => {
@@ -33,13 +41,14 @@ export default function AddTrackForm({
     setSuccessMsg("");
 
     const trimmedUrl = mediaUrl.trim();
+    const hasFiles = audioFiles.length > 0;
 
-    if (!audioFile && !trimmedUrl) {
-      setFormError("عفاك اختار ملف صوتي من الهاتف أو لصق رابط يوتيوب/صوت.");
+    if (!hasFiles && !trimmedUrl) {
+      setFormError("عفاك اختار ملف صوتي (أو عدة ملفات) من الهاتف أو لصق رابط.");
       return;
     }
 
-    if (!audioFile && (!title.trim() || !artist.trim())) {
+    if (!hasFiles && (!title.trim() || !artist.trim())) {
       setFormError("عفاك عمّر اسم الأغنية واسم الفنان مع الرابط.");
       return;
     }
@@ -47,30 +56,50 @@ export default function AddTrackForm({
     setIsSaving(true);
 
     try {
-      const trackId = Date.now();
+      if (hasFiles) {
+        const baseId = Date.now();
+        const createdTracks = [];
 
-      if (audioFile) {
-        await saveAudioFile(trackId, audioFile);
+        for (let i = 0; i < audioFiles.length; i++) {
+          const file = audioFiles[i];
+          const trackId = baseId + i;
+          await saveAudioFile(trackId, file);
 
-        const fallbackTitle = audioFile.name.replace(/\.[^/.]+$/, "");
-        const newTrack = {
-          id: trackId,
-          title: title.trim() || fallbackTitle,
-          artist: artist.trim() || "ملف من الهاتف",
-          album: "Offline Library",
-          duration: "03:00",
-          cover: cover.trim() || DEFAULT_COVER,
-          audioUrl: "",
-          youtubeId: null,
-          isLocalFile: true,
-        };
+          if (coverFile) {
+            await saveCoverImage(trackId, coverFile);
+          }
 
-        onAddTrack(newTrack, false, true);
+          const fallbackTitle = file.name.replace(/\.[^/.]+$/, "");
+          const trackTitle =
+            audioFiles.length === 1 && title.trim()
+              ? title.trim()
+              : fallbackTitle;
+
+          createdTracks.push({
+            id: trackId,
+            title: trackTitle,
+            artist: artist.trim() || "ملف من الهاتف",
+            album: "Offline Library",
+            duration: "03:00",
+            cover: DEFAULT_COVER,
+            hasLocalCover: Boolean(coverFile),
+            audioUrl: "",
+            youtubeId: null,
+            isLocalFile: true,
+          });
+        }
+
+        onAddMultipleTracks(createdTracks);
       } else {
+        const trackId = Date.now();
         const ytId = getYouTubeId(trimmedUrl);
         const autoCover = ytId
           ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`
           : DEFAULT_COVER;
+
+        if (coverFile) {
+          await saveCoverImage(trackId, coverFile);
+        }
 
         const newTrack = {
           id: trackId,
@@ -78,7 +107,8 @@ export default function AddTrackForm({
           artist: artist.trim(),
           album: ytId ? "YouTube" : "Added by You",
           duration: "03:00",
-          cover: cover.trim() || autoCover,
+          cover: autoCover,
+          hasLocalCover: Boolean(coverFile),
           audioUrl: trimmedUrl,
           youtubeId: ytId,
           isLocalFile: false,
@@ -90,10 +120,10 @@ export default function AddTrackForm({
       setTitle("");
       setArtist("");
       setMediaUrl("");
-      setAudioFile(null);
-      setCover("");
+      setAudioFiles([]);
+      setCoverFile(null);
     } catch (_) {
-      setFormError("وقع مشكل أثناء حفظ الملف الصوتي محلياً.");
+      setFormError("وقع مشكل أثناء حفظ الملفات محلياً.");
     } finally {
       setIsSaving(false);
     }
@@ -101,64 +131,72 @@ export default function AddTrackForm({
 
   return (
     <div className="max-w-lg bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6">
-      <h2 className="text-2xl font-bold mb-1">إضافة أغنية جديدة</h2>
+      <h2 className="text-2xl font-bold mb-1">إضافة أغاني جديدة</h2>
       <p className="text-sm text-zinc-400 mb-5">
-        اختار ملف صوتي من الهاتف باش يخدم بلا إنترنت، أو لصق رابط يوتيوب/صوتي.
+        اختار ملفات صوتية وصورة من الهاتف باش يخدمو بلا إنترنت، أو لصق رابط يوتيوب/صوتي.
       </p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
           <label className="block text-sm text-zinc-300 mb-1">
-            ملف صوتي من الهاتف (يشتغل بلا إنترنت)
+            ملفات صوتية من الهاتف (يشتغلو بلا إنترنت)
           </label>
           <input
             type="file"
             accept="audio/*"
+            multiple
             onChange={handleFileChange}
             className="w-full bg-zinc-800 text-sm text-zinc-200 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-green-500 file:text-black file:font-semibold hover:file:bg-green-400 rounded-lg p-1.5 cursor-pointer"
           />
-          {audioFile && (
+          {audioFiles.length === 1 && (
             <p className="text-xs text-green-400 mt-1">
-              الملف المختار: {audioFile.name}
+              الملف المختار: {audioFiles[0].name}
+            </p>
+          )}
+          {audioFiles.length > 1 && (
+            <p className="text-xs text-green-400 mt-1">
+              تم اختيار {audioFiles.length} ملفات صوتية (غادي ياخدو أسماء الملفات تلقائياً)
             </p>
           )}
         </div>
 
-        <div>
-          <label className="block text-sm text-zinc-300 mb-1">
-            اسم الأغنية {!audioFile && "*"}
-          </label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="مثال: Lofi Chill Mix"
-            className="w-full bg-zinc-800 text-white px-4 py-2.5 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
-          />
-        </div>
+        {audioFiles.length <= 1 && (
+          <div>
+            <label className="block text-sm text-zinc-300 mb-1">
+              اسم الأغنية {audioFiles.length === 0 && "*"}
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="مثال: Lofi Chill Mix"
+              className="w-full bg-zinc-800 text-white px-4 py-2.5 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
+            />
+          </div>
+        )}
 
         <div>
           <label className="block text-sm text-zinc-300 mb-1">
-            اسم الفنان {!audioFile && "*"}
+            اسم الفنان {audioFiles.length === 0 && "*"}
           </label>
           <input
             type="text"
             value={artist}
             onChange={(e) => setArtist(e.target.value)}
-            placeholder="مثال: Atlas Beats"
+            placeholder="مثال: Atlas Beats (أو خليه فارغ للملفات)"
             className="w-full bg-zinc-800 text-white px-4 py-2.5 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
           />
         </div>
 
         <div>
           <label className="block text-sm text-zinc-300 mb-1">
-            أو رابط يوتيوب / رابط صوتي {!audioFile && "*"}
+            أو رابط يوتيوب / رابط صوتي {audioFiles.length === 0 && "*"}
           </label>
           <input
             type="url"
             value={mediaUrl}
             onChange={(e) => setMediaUrl(e.target.value)}
-            disabled={Boolean(audioFile)}
+            disabled={audioFiles.length > 0}
             placeholder="https://www.youtube.com/watch?v=... أو https://youtu.be/..."
             className="w-full bg-zinc-800 disabled:opacity-50 text-white px-4 py-2.5 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
           />
@@ -166,15 +204,19 @@ export default function AddTrackForm({
 
         <div>
           <label className="block text-sm text-zinc-300 mb-1">
-            رابط صورة الغلاف (اختياري)
+            صورة الغلاف من الهاتف (اختياري)
           </label>
           <input
-            type="url"
-            value={cover}
-            onChange={(e) => setCover(e.target.value)}
-            placeholder="https://images.unsplash.com/..."
-            className="w-full bg-zinc-800 text-white px-4 py-2.5 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
+            type="file"
+            accept="image/*"
+            onChange={handleCoverChange}
+            className="w-full bg-zinc-800 text-sm text-zinc-200 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-zinc-700 file:text-white file:font-semibold hover:file:bg-zinc-600 rounded-lg p-1.5 cursor-pointer"
           />
+          {coverFile && (
+            <p className="text-xs text-green-400 mt-1">
+              الصورة المختارة: {coverFile.name}
+            </p>
+          )}
         </div>
 
         {formError && (
@@ -195,7 +237,11 @@ export default function AddTrackForm({
             disabled={isSaving}
             className="bg-green-500 hover:bg-green-400 disabled:opacity-60 text-black font-bold px-5 py-2.5 rounded-full text-sm transition cursor-pointer"
           >
-            {isSaving ? "جاري الحفظ..." : "حفظ الأغنية"}
+            {isSaving
+              ? "جاري الحفظ..."
+              : audioFiles.length > 1
+              ? `حفظ ${audioFiles.length} أغاني`
+              : "حفظ الأغنية"}
           </button>
           <button
             type="button"

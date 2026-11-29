@@ -1,7 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { initialTracks } from "./data/tracks";
 import { getYouTubeId } from "./utils/youtube";
-import { deleteAudioFile, getAudioFile } from "./utils/audioStorage";
+import {
+  deleteAudioFile,
+  deleteCoverImage,
+  getAudioFile,
+  getCoverImage,
+} from "./utils/audioStorage";
 import Sidebar from "./components/Sidebar";
 import AddTrackForm from "./components/AddTrackForm";
 import TrackCard from "./components/TrackCard";
@@ -16,7 +21,7 @@ export default function App() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState("home"); // "home" | "liked" | "add"
+  const [activeTab, setActiveTab] = useState("home");
 
   const [likedIds, setLikedIds] = useState(() => {
     const saved = localStorage.getItem("liked_tracks");
@@ -31,6 +36,7 @@ export default function App() {
   const [volume, setVolume] = useState(0.8);
   const [ytReady, setYtReady] = useState(false);
   const [localAudioUrl, setLocalAudioUrl] = useState("");
+  const [localCoverUrls, setLocalCoverUrls] = useState({});
 
   const audioRef = useRef(null);
   const ytPlayerRef = useRef(null);
@@ -95,6 +101,43 @@ export default function App() {
       }
     };
   }, [currentTrack?.id, currentTrack?.isLocalFile]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const createdUrls = [];
+
+    async function loadLocalCovers() {
+      const localCoverTracks = tracks.filter((t) => t.hasLocalCover);
+      if (localCoverTracks.length === 0) {
+        setLocalCoverUrls({});
+        return;
+      }
+
+      const entries = await Promise.all(
+        localCoverTracks.map(async (track) => {
+          const blob = await getCoverImage(track.id);
+          if (!blob) return [track.id, ""];
+          const url = URL.createObjectURL(blob);
+          createdUrls.push(url);
+          return [track.id, url];
+        })
+      );
+
+      if (cancelled) {
+        createdUrls.forEach((url) => URL.revokeObjectURL(url));
+        return;
+      }
+
+      setLocalCoverUrls(Object.fromEntries(entries));
+    }
+
+    loadLocalCovers();
+
+    return () => {
+      cancelled = true;
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [tracks]);
 
   useEffect(() => {
     if (window.YT && window.YT.Player) {
@@ -286,6 +329,9 @@ export default function App() {
     if (targetTrack?.isLocalFile) {
       await deleteAudioFile(id).catch(() => {});
     }
+    if (targetTrack?.hasLocalCover) {
+      await deleteCoverImage(id).catch(() => {});
+    }
     setTracks((prev) => prev.filter((track) => track.id !== id));
     setLikedIds((prev) => prev.filter((item) => item !== id));
   };
@@ -305,6 +351,13 @@ export default function App() {
     }
   };
 
+  const handleAddMultipleTracks = (newTracks) => {
+    setTracks((prev) => [...newTracks, ...prev]);
+    setSuccessMsg(
+      `تم حفظ ${newTracks.length} ملفات صوتية في الهاتف بنجاح! يقدرو يخدمو بلا إنترنت.`
+    );
+  };
+
   const handleSeek = (e) => {
     const newTime = Number(e.target.value);
     setCurrentTime(newTime);
@@ -317,6 +370,13 @@ export default function App() {
       audioRef.current.currentTime = newTime;
     }
   };
+
+  const resolveTrackCover = (track) =>
+    track && track.hasLocalCover && localCoverUrls[track.id]
+      ? { ...track, cover: localCoverUrls[track.id] }
+      : track;
+
+  const resolvedCurrentTrack = resolveTrackCover(currentTrack);
 
   const filteredTracks = tracks.filter((track) => {
     const matchesSearch =
@@ -358,6 +418,7 @@ export default function App() {
           {activeTab === "add" ? (
             <AddTrackForm
               onAddTrack={handleAddTrack}
+              onAddMultipleTracks={handleAddMultipleTracks}
               onBackHome={() => setActiveTab("home")}
               formError={formError}
               setFormError={setFormError}
@@ -387,7 +448,7 @@ export default function App() {
                   {filteredTracks.map((track) => (
                     <TrackCard
                       key={track.id}
-                      track={track}
+                      track={resolveTrackCover(track)}
                       isCurrent={currentTrack && track.id === currentTrack.id}
                       isLiked={likedIds.includes(track.id)}
                       onSelect={handleSelectTrack}
@@ -403,7 +464,7 @@ export default function App() {
       </div>
 
       <PlayerBar
-        track={currentTrack}
+        track={resolvedCurrentTrack}
         isPlaying={isPlaying}
         currentTime={currentTime}
         duration={duration}
