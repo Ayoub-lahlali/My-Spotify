@@ -14,8 +14,16 @@ import PlayerBar from "./components/PlayerBar";
 
 export default function App() {
   const [tracks, setTracks] = useState(() => {
-    const saved = localStorage.getItem("my_spotify_tracks");
-    return saved ? JSON.parse(saved) : initialTracks;
+    try {
+      const saved = localStorage.getItem("my_spotify_tracks");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return initialTracks;
   });
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -24,8 +32,16 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("home");
 
   const [likedIds, setLikedIds] = useState(() => {
-    const saved = localStorage.getItem("liked_tracks");
-    return saved ? JSON.parse(saved) : [1];
+    try {
+      const saved = localStorage.getItem("liked_tracks");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return [1];
   });
 
   const [formError, setFormError] = useState("");
@@ -64,11 +80,15 @@ export default function App() {
   }, [currentYtId]);
 
   useEffect(() => {
-    localStorage.setItem("my_spotify_tracks", JSON.stringify(tracks));
+    try {
+      localStorage.setItem("my_spotify_tracks", JSON.stringify(tracks));
+    } catch (_) {}
   }, [tracks]);
 
   useEffect(() => {
-    localStorage.setItem("liked_tracks", JSON.stringify(likedIds));
+    try {
+      localStorage.setItem("liked_tracks", JSON.stringify(likedIds));
+    } catch (_) {}
   }, [likedIds]);
 
   useEffect(() => {
@@ -292,6 +312,13 @@ export default function App() {
     return () => clearInterval(interval);
   }, [currentYtId, isPlaying]);
 
+  const handleGoHome = () => {
+    setActiveTab("home");
+    setSearchQuery("");
+    setFormError("");
+    setSuccessMsg("");
+  };
+
   const handleSelectTrack = (trackId) => {
     const index = tracks.findIndex((t) => t.id === trackId);
     if (index === -1) return;
@@ -407,6 +434,7 @@ export default function App() {
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           likedCount={likedIds.length}
+          onGoHome={handleGoHome}
           onOpenAdd={() => {
             setActiveTab("add");
             setFormError("");
