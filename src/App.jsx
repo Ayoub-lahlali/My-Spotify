@@ -219,8 +219,6 @@ export default function App() {
   }, [ytReady]);
 
   useEffect(() => {
-    setCurrentTime(0);
-    setDuration(0);
 
     const player = ytPlayerRef.current;
 
@@ -321,6 +319,8 @@ export default function App() {
 
   const handleSelectTrack = (trackId) => {
     const index = tracks.findIndex((t) => t.id === trackId);
+    setCurrentTime(0);
+    setDuration(0);
     if (index === -1) return;
 
     if (safeIndex === index) {
@@ -332,12 +332,16 @@ export default function App() {
   };
 
   const handleNext = () => {
+    setCurrentTime(0);
+    setDuration(0);
     if (tracks.length === 0) return;
     setCurrentIndex((prev) => (prev + 1) % tracks.length);
     setIsPlaying(true);
   };
 
   const handlePrev = () => {
+    setCurrentTime(0);
+    setDuration(0);
     if (tracks.length === 0) return;
     setCurrentIndex((prev) => (prev - 1 + tracks.length) % tracks.length);
     setIsPlaying(true);
@@ -442,7 +446,7 @@ export default function App() {
           }}
         />
 
-        <main className="flex-1 p-4 md:p-6 bg-gradient-to-b from-zinc-900 to-zinc-950">
+        <main className="flex-1 p-4 md:p-6 bg-linear-to-b from-zinc-900 to-zinc-950">
           {activeTab === "add" ? (
             <AddTrackForm
               onAddTrack={handleAddTrack}
