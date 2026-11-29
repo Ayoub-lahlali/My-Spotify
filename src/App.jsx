@@ -520,7 +520,7 @@ export default function App() {
           }}
         />
 
-        <main className="flex-1 p-4 md:p-6 bg-linear-to-b from-zinc-900 to-zinc-950">
+        <main className="flex-1 p-3.5 sm:p-6 bg-linear-to-b from-zinc-900 to-zinc-950">
           {activeTab === "add" ? (
             <AddTrackForm
               onAddTrack={handleAddTrack}
@@ -533,17 +533,22 @@ export default function App() {
             />
           ) : (
             <>
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-                <h2 className="text-2xl font-bold">
-                  {activeTab === "home" ? "الأغاني المقترحة" : "الأغاني المفضلة"}
-                </h2>
+              <div className="flex flex-col gap-2.5 mb-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-lg sm:text-2xl font-bold truncate">
+                    {activeTab === "home" ? "الأغاني المقترحة" : "الأغاني المفضلة"}
+                  </h2>
+                  <span className="text-xs text-zinc-400 shrink-0">
+                    {filteredTracks.length} أغنية
+                  </span>
+                </div>
 
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="ابحث عن أغنية أو فنان..."
-                  className="bg-zinc-800 text-sm text-white placeholder-zinc-400 px-4 py-2 rounded-full outline-none focus:ring-2 focus:ring-green-500 w-full sm:w-72"
+                  className="bg-zinc-800/90 text-xs sm:text-sm text-white placeholder-zinc-400 px-3.5 py-2 rounded-full outline-none focus:ring-2 focus:ring-green-500 w-full sm:w-72"
                 />
               </div>
 
@@ -559,14 +564,20 @@ export default function App() {
               )}
 
               {filteredTracks.length === 0 ? (
-                <p className="text-zinc-400 mt-10">لا توجد نتائج مطابقة.</p>
+                <p className="text-zinc-400 text-sm mt-8 text-center">
+                  لا توجد نتائج مطابقة.
+                </p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {filteredTracks.map((track) => (
+                <div className="flex flex-col gap-2">
+                  {filteredTracks.map((track, index) => (
                     <TrackCard
                       key={track.id}
+                      index={index}
                       track={resolveTrackCover(track)}
                       folders={folders}
+                      currentDuration={
+                        currentTrack && track.id === currentTrack.id ? duration : 0
+                      }
                       isCurrent={currentTrack && track.id === currentTrack.id}
                       isLiked={likedIds.includes(track.id)}
                       onSelect={handleSelectTrack}
