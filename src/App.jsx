@@ -294,7 +294,7 @@ export default function App() {
         />
       )}
 
-      <div className="flex flex-1">
+      <div className="flex flex-col md:flex-row flex-1">
         <Sidebar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -306,7 +306,7 @@ export default function App() {
           }}
         />
 
-        <main className="flex-1 p-6 bg-gradient-to-b from-zinc-900 to-zinc-950">
+        <main className="flex-1 p-4 md:p-6 bg-gradient-to-b from-zinc-900 to-zinc-950">
           {activeTab === "add" ? (
             <AddTrackForm
               onAddTrack={handleAddTrack}

@@ -2,10 +2,10 @@ import React from "react";
 
 export default function Sidebar({ activeTab, setActiveTab, likedCount, onOpenAdd }) {
   return (
-    <aside className="w-60 bg-black p-5 flex flex-col gap-6 border-r border-zinc-800">
+    <aside className="w-full md:w-60 bg-black p-4 md:p-5 flex flex-col gap-4 md:gap-6 border-b md:border-b-0 md:border-r border-zinc-800">
       <h1 className="text-2xl font-bold text-green-500">My Spotify</h1>
 
-      <nav className="flex flex-col gap-2">
+      <nav className="flex flex-row flex-wrap md:flex-col gap-2">
         <button
           onClick={() => setActiveTab("home")}
           className={`text-left px-3 py-2 rounded-lg font-medium transition ${

@@ -11,7 +11,7 @@ export default function TrackCard({
   return (
     <div
       onClick={() => onSelect(track.id)}
-      className={`p-4 rounded-xl cursor-pointer transition border ${
+      className={`p-3.5 sm:p-4 rounded-xl cursor-pointer transition border ${
         isCurrent
           ? "bg-zinc-800 border-green-500/60"
           : "bg-zinc-900/80 border-zinc-800 hover:bg-zinc-800/80"
@@ -20,7 +20,7 @@ export default function TrackCard({
       <img
         src={track.cover}
         alt={track.title}
-        className="w-full h-40 object-cover rounded-lg mb-3"
+        className="w-full h-44 sm:h-40 object-cover rounded-lg mb-3"
       />
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -30,6 +30,7 @@ export default function TrackCard({
 
         <div className="flex items-center gap-1 shrink-0">
           <button
+            type="button"
             onClick={(e) => onToggleLike(e, track.id)}
             className={`text-lg px-1.5 ${
               isLiked ? "text-green-500" : "text-zinc-400 hover:text-white"
@@ -39,6 +40,7 @@ export default function TrackCard({
             {isLiked ? "♥" : "♡"}
           </button>
           <button
+            type="button"
             onClick={(e) => onDelete(e, track.id)}
             className="text-xs text-zinc-500 hover:text-red-400 px-1.5 py-1"
             title="حذف الأغنية"
