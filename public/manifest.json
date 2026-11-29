@@ -1,6 +1,6 @@
 {
-  "name": "My Spotify",
-  "short_name": "My Spotify",
+  "name": "Youbify",
+  "short_name": "Youbify",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#09090b",
