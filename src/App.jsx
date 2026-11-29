@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { initialTracks } from "./data/tracks";
 import { getYouTubeId } from "./utils/youtube";
+import { deleteAudioFile, getAudioFile } from "./utils/audioStorage";
 import Sidebar from "./components/Sidebar";
 import AddTrackForm from "./components/AddTrackForm";
 import TrackCard from "./components/TrackCard";
@@ -29,6 +30,7 @@ export default function App() {
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.8);
   const [ytReady, setYtReady] = useState(false);
+  const [localAudioUrl, setLocalAudioUrl] = useState("");
 
   const audioRef = useRef(null);
   const ytPlayerRef = useRef(null);
@@ -38,9 +40,14 @@ export default function App() {
 
   const safeIndex = Math.min(currentIndex, Math.max(tracks.length - 1, 0));
   const currentTrack = tracks[safeIndex];
-  const currentYtId = currentTrack
-    ? currentTrack.youtubeId || getYouTubeId(currentTrack.audioUrl)
-    : null;
+  const currentYtId =
+    currentTrack && !currentTrack.isLocalFile
+      ? currentTrack.youtubeId || getYouTubeId(currentTrack.audioUrl)
+      : null;
+
+  const activeAudioSrc = currentTrack?.isLocalFile
+    ? localAudioUrl
+    : currentTrack?.audioUrl || "";
 
   useEffect(() => {
     isPlayingRef.current = isPlaying;
@@ -57,6 +64,37 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("liked_tracks", JSON.stringify(likedIds));
   }, [likedIds]);
+
+  useEffect(() => {
+    let activeUrl = "";
+    let cancelled = false;
+
+    async function loadLocalTrack() {
+      if (!currentTrack?.isLocalFile) {
+        setLocalAudioUrl("");
+        return;
+      }
+
+      const blob = await getAudioFile(currentTrack.id);
+      if (cancelled) return;
+
+      if (blob) {
+        activeUrl = URL.createObjectURL(blob);
+        setLocalAudioUrl(activeUrl);
+      } else {
+        setLocalAudioUrl("");
+      }
+    }
+
+    loadLocalTrack();
+
+    return () => {
+      cancelled = true;
+      if (activeUrl) {
+        URL.revokeObjectURL(activeUrl);
+      }
+    };
+  }, [currentTrack?.id, currentTrack?.isLocalFile]);
 
   useEffect(() => {
     if (window.YT && window.YT.Player) {
@@ -144,7 +182,7 @@ export default function App() {
         } catch (_) {}
       }
 
-      if (audioRef.current && currentTrack) {
+      if (audioRef.current && activeAudioSrc) {
         if (isPlaying) {
           audioRef.current.play().catch(() => setIsPlaying(false));
         } else {
@@ -152,7 +190,7 @@ export default function App() {
         }
       }
     }
-  }, [safeIndex, currentYtId]);
+  }, [safeIndex, currentYtId, activeAudioSrc]);
 
   useEffect(() => {
     if (!currentTrack) return;
@@ -172,14 +210,14 @@ export default function App() {
           }
         } catch (_) {}
       }
-    } else if (audioRef.current) {
+    } else if (audioRef.current && activeAudioSrc) {
       if (isPlaying) {
         audioRef.current.play().catch(() => setIsPlaying(false));
       } else {
         audioRef.current.pause();
       }
     }
-  }, [isPlaying]);
+  }, [isPlaying, activeAudioSrc]);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -242,19 +280,29 @@ export default function App() {
     );
   };
 
-  const handleDeleteTrack = (e, id) => {
+  const handleDeleteTrack = async (e, id) => {
     e.stopPropagation();
+    const targetTrack = tracks.find((track) => track.id === id);
+    if (targetTrack?.isLocalFile) {
+      await deleteAudioFile(id).catch(() => {});
+    }
     setTracks((prev) => prev.filter((track) => track.id !== id));
     setLikedIds((prev) => prev.filter((item) => item !== id));
   };
 
-  const handleAddTrack = (newTrack, isYouTube) => {
+  const handleAddTrack = (newTrack, isYouTube, isOfflineLocal) => {
     setTracks((prev) => [newTrack, ...prev]);
-    setSuccessMsg(
-      isYouTube
-        ? "تزادت الأغنية برابط يوتيوب بنجاح! كليكي عليها باش تشتغل."
-        : "تزادت الأغنية بنجاح! تقدر تلقاها في الرئيسية."
-    );
+    if (isOfflineLocal) {
+      setSuccessMsg(
+        "تخزن الملف الصوتي في الهاتف بنجاح! يقدر يخدم حتى بلا إنترنت."
+      );
+    } else {
+      setSuccessMsg(
+        isYouTube
+          ? "تزادت الأغنية برابط يوتيوب بنجاح! كليكي عليها باش تشتغل."
+          : "تزادت الأغنية بنجاح! تقدر تلقاها في الرئيسية."
+      );
+    }
   };
 
   const handleSeek = (e) => {
@@ -284,10 +332,10 @@ export default function App() {
         <div ref={ytContainerRef} />
       </div>
 
-      {currentTrack && !currentYtId && (
+      {currentTrack && !currentYtId && activeAudioSrc && (
         <audio
           ref={audioRef}
-          src={currentTrack.audioUrl}
+          src={activeAudioSrc}
           onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
           onLoadedMetadata={() => setDuration(audioRef.current?.duration || 0)}
           onEnded={handleNext}
