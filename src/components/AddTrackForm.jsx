@@ -49,7 +49,9 @@ export default function AddTrackForm({
     const trimmedCoverUrl = coverUrl.trim();
 
     if (audioFiles.length === 0 && !trimmedUrl) {
-      setFormError("عفاك اختار ملف صوتي أو عدة ملفات من الهاتف، أو لصق رابط.");
+      setFormError(
+        "عفاك اختار ملف صوتي أو عدة ملفات من الهاتف، أو لصق رابط."
+      );
       return;
     }
 
@@ -89,9 +91,7 @@ export default function AddTrackForm({
             artist: artist.trim() || "ملف من الهاتف",
             album: "Offline Library",
             duration: "03:00",
-            cover: hasLocalCover
-              ? ""
-              : trimmedCoverUrl || DEFAULT_COVER,
+            cover: hasLocalCover ? "" : trimmedCoverUrl || DEFAULT_COVER,
             hasLocalCover,
             audioUrl: "",
             youtubeId: null,
@@ -99,7 +99,10 @@ export default function AddTrackForm({
           });
         }
 
-        if (createdTracks.length > 1 && typeof onAddMultipleTracks === "function") {
+        if (
+          createdTracks.length > 1 &&
+          typeof onAddMultipleTracks === "function"
+        ) {
           onAddMultipleTracks(createdTracks);
         } else {
           onAddTrack(createdTracks[0], false, true);
@@ -263,4 +266,19 @@ export default function AddTrackForm({
           <button
             type="submit"
             disabled={isSaving}
-            className="
+            className="bg-green-500 hover:bg-green-400 disabled:opacity-60 text-black font-bold px-5 py-2.5 rounded-full text-sm transition cursor-pointer"
+          >
+            {isSaving ? "جاري الحفظ..." : "حفظ الأغنية"}
+          </button>
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="text-zinc-400 hover:text-white text-sm px-3 py-2 cursor-pointer"
+          >
+            رجوع للرئيسية
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
