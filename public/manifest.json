@@ -1,0 +1,21 @@
+{
+  "name": "My Spotify",
+  "short_name": "My Spotify",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#22c55e",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/img/music.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/img/music.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

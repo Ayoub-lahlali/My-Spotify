@@ -1,0 +1,371 @@
+import React, { useEffect, useRef, useState } from "react";
+import { initialTracks } from "./data/tracks";
+import { getYouTubeId } from "./utils/youtube";
+import Sidebar from "./components/Sidebar";
+import AddTrackForm from "./components/AddTrackForm";
+import TrackCard from "./components/TrackCard";
+import PlayerBar from "./components/PlayerBar";
+
+export default function App() {
+  const [tracks, setTracks] = useState(() => {
+    const saved = localStorage.getItem("my_spotify_tracks");
+    return saved ? JSON.parse(saved) : initialTracks;
+  });
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeTab, setActiveTab] = useState("home"); // "home" | "liked" | "add"
+
+  const [likedIds, setLikedIds] = useState(() => {
+    const saved = localStorage.getItem("liked_tracks");
+    return saved ? JSON.parse(saved) : [1];
+  });
+
+  const [formError, setFormError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(0.8);
+  const [ytReady, setYtReady] = useState(false);
+
+  const audioRef = useRef(null);
+  const ytPlayerRef = useRef(null);
+  const ytContainerRef = useRef(null);
+  const isPlayingRef = useRef(isPlaying);
+  const currentYtIdRef = useRef(null);
+
+  const safeIndex = Math.min(currentIndex, Math.max(tracks.length - 1, 0));
+  const currentTrack = tracks[safeIndex];
+  const currentYtId = currentTrack
+    ? currentTrack.youtubeId || getYouTubeId(currentTrack.audioUrl)
+    : null;
+
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+
+  useEffect(() => {
+    currentYtIdRef.current = currentYtId;
+  }, [currentYtId]);
+
+  useEffect(() => {
+    localStorage.setItem("my_spotify_tracks", JSON.stringify(tracks));
+  }, [tracks]);
+
+  useEffect(() => {
+    localStorage.setItem("liked_tracks", JSON.stringify(likedIds));
+  }, [likedIds]);
+
+  useEffect(() => {
+    if (window.YT && window.YT.Player) {
+      setYtReady(true);
+      return;
+    }
+
+    const prevCallback = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof prevCallback === "function") prevCallback();
+      setYtReady(true);
+    };
+
+    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.body.appendChild(tag);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!ytReady || !ytContainerRef.current || ytPlayerRef.current) return;
+
+    ytPlayerRef.current = new window.YT.Player(ytContainerRef.current, {
+      height: "1",
+      width: "1",
+      videoId: currentYtId || "",
+      playerVars: {
+        autoplay: 0,
+        controls: 0,
+      },
+      events: {
+        onReady: (event) => {
+          event.target.setVolume(Math.round(volume * 100));
+          const activeId = currentYtIdRef.current;
+          if (activeId) {
+            if (isPlayingRef.current) {
+              event.target.loadVideoById(activeId);
+            } else {
+              event.target.cueVideoById(activeId);
+            }
+          }
+        },
+        onStateChange: (event) => {
+          const total = event.target.getDuration() || 0;
+          if (total > 0) setDuration(total);
+
+          if (event.data === 1) {
+            setIsPlaying(true);
+          } else if (event.data === 2) {
+            setIsPlaying(false);
+          } else if (event.data === 0) {
+            setCurrentIndex((prev) => (tracks.length ? (prev + 1) % tracks.length : 0));
+            setIsPlaying(true);
+          }
+        },
+      },
+    });
+  }, [ytReady]);
+
+  useEffect(() => {
+    setCurrentTime(0);
+    setDuration(0);
+
+    const player = ytPlayerRef.current;
+
+    if (currentYtId) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+
+      if (player && typeof player.loadVideoById === "function") {
+        try {
+          if (isPlaying) {
+            player.loadVideoById(currentYtId);
+          } else {
+            player.cueVideoById(currentYtId);
+          }
+        } catch (_) {}
+      }
+    } else {
+      if (player && typeof player.stopVideo === "function") {
+        try {
+          player.stopVideo();
+        } catch (_) {}
+      }
+
+      if (audioRef.current && currentTrack) {
+        if (isPlaying) {
+          audioRef.current.play().catch(() => setIsPlaying(false));
+        } else {
+          audioRef.current.pause();
+        }
+      }
+    }
+  }, [safeIndex, currentYtId]);
+
+  useEffect(() => {
+    if (!currentTrack) return;
+
+    if (currentYtId) {
+      const player = ytPlayerRef.current;
+      if (
+        player &&
+        typeof player.playVideo === "function" &&
+        typeof player.pauseVideo === "function"
+      ) {
+        try {
+          if (isPlaying) {
+            player.playVideo();
+          } else {
+            player.pauseVideo();
+          }
+        } catch (_) {}
+      }
+    } else if (audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.play().catch(() => setIsPlaying(false));
+      } else {
+        audioRef.current.pause();
+      }
+    }
+  }, [isPlaying]);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = volume;
+    }
+    const player = ytPlayerRef.current;
+    if (player && typeof player.setVolume === "function") {
+      try {
+        player.setVolume(Math.round(volume * 100));
+      } catch (_) {}
+    }
+  }, [volume]);
+
+  useEffect(() => {
+    if (!currentYtId || !isPlaying) return;
+
+    const interval = setInterval(() => {
+      const player = ytPlayerRef.current;
+      if (player && typeof player.getCurrentTime === "function") {
+        try {
+          const now = player.getCurrentTime() || 0;
+          const total = player.getDuration() || 0;
+          setCurrentTime(now);
+          if (total > 0) setDuration(total);
+        } catch (_) {}
+      }
+    }, 500);
+
+    return () => clearInterval(interval);
+  }, [currentYtId, isPlaying]);
+
+  const handleSelectTrack = (trackId) => {
+    const index = tracks.findIndex((t) => t.id === trackId);
+    if (index === -1) return;
+
+    if (safeIndex === index) {
+      setIsPlaying((prev) => !prev);
+    } else {
+      setCurrentIndex(index);
+      setIsPlaying(true);
+    }
+  };
+
+  const handleNext = () => {
+    if (tracks.length === 0) return;
+    setCurrentIndex((prev) => (prev + 1) % tracks.length);
+    setIsPlaying(true);
+  };
+
+  const handlePrev = () => {
+    if (tracks.length === 0) return;
+    setCurrentIndex((prev) => (prev - 1 + tracks.length) % tracks.length);
+    setIsPlaying(true);
+  };
+
+  const toggleLike = (e, id) => {
+    e.stopPropagation();
+    setLikedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleDeleteTrack = (e, id) => {
+    e.stopPropagation();
+    setTracks((prev) => prev.filter((track) => track.id !== id));
+    setLikedIds((prev) => prev.filter((item) => item !== id));
+  };
+
+  const handleAddTrack = (newTrack, isYouTube) => {
+    setTracks((prev) => [newTrack, ...prev]);
+    setSuccessMsg(
+      isYouTube
+        ? "تزادت الأغنية برابط يوتيوب بنجاح! كليكي عليها باش تشتغل."
+        : "تزادت الأغنية بنجاح! تقدر تلقاها في الرئيسية."
+    );
+  };
+
+  const handleSeek = (e) => {
+    const newTime = Number(e.target.value);
+    setCurrentTime(newTime);
+    const player = ytPlayerRef.current;
+    if (currentYtId && player && typeof player.seekTo === "function") {
+      try {
+        player.seekTo(newTime, true);
+      } catch (_) {}
+    } else if (audioRef.current) {
+      audioRef.current.currentTime = newTime;
+    }
+  };
+
+  const filteredTracks = tracks.filter((track) => {
+    const matchesSearch =
+      track.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      track.artist.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesTab = activeTab === "home" || likedIds.includes(track.id);
+    return matchesSearch && matchesTab;
+  });
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-white flex flex-col justify-between pb-28">
+      <div className="sr-only" aria-hidden="true">
+        <div ref={ytContainerRef} />
+      </div>
+
+      {currentTrack && !currentYtId && (
+        <audio
+          ref={audioRef}
+          src={currentTrack.audioUrl}
+          onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
+          onLoadedMetadata={() => setDuration(audioRef.current?.duration || 0)}
+          onEnded={handleNext}
+        />
+      )}
+
+      <div className="flex flex-1">
+        <Sidebar
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          likedCount={likedIds.length}
+          onOpenAdd={() => {
+            setActiveTab("add");
+            setFormError("");
+            setSuccessMsg("");
+          }}
+        />
+
+        <main className="flex-1 p-6 bg-gradient-to-b from-zinc-900 to-zinc-950">
+          {activeTab === "add" ? (
+            <AddTrackForm
+              onAddTrack={handleAddTrack}
+              onBackHome={() => setActiveTab("home")}
+              formError={formError}
+              setFormError={setFormError}
+              successMsg={successMsg}
+              setSuccessMsg={setSuccessMsg}
+            />
+          ) : (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+                <h2 className="text-2xl font-bold">
+                  {activeTab === "home" ? "الأغاني المقترحة" : "الأغاني المفضلة"}
+                </h2>
+
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="ابحث عن أغنية أو فنان..."
+                  className="bg-zinc-800 text-sm text-white placeholder-zinc-400 px-4 py-2 rounded-full outline-none focus:ring-2 focus:ring-green-500 w-full sm:w-72"
+                />
+              </div>
+
+              {filteredTracks.length === 0 ? (
+                <p className="text-zinc-400 mt-10">لا توجد نتائج مطابقة.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredTracks.map((track) => (
+                    <TrackCard
+                      key={track.id}
+                      track={track}
+                      isCurrent={currentTrack && track.id === currentTrack.id}
+                      isLiked={likedIds.includes(track.id)}
+                      onSelect={handleSelectTrack}
+                      onToggleLike={toggleLike}
+                      onDelete={handleDeleteTrack}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      <PlayerBar
+        track={currentTrack}
+        isPlaying={isPlaying}
+        currentTime={currentTime}
+        duration={duration}
+        volume={volume}
+        onPrev={handlePrev}
+        onNext={handleNext}
+        onTogglePlay={() => setIsPlaying((prev) => !prev)}
+        onSeek={handleSeek}
+        onVolumeChange={setVolume}
+      />
+    </div>
+  );
+}
