@@ -2,14 +2,15 @@
   "name": "Youbify",
   "short_name": "Youbify",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#09090b",
   "theme_color": "#22c55e",
   "orientation": "portrait",
   "icons": [
     {
-      "src": "/img/music.png",
-      "sizes": "512x512",
+      "src": "/img/music-small.png",
+      "sizes": "192x192",
       "type": "image/png"
     },
     {
