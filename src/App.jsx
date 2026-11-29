@@ -346,6 +346,14 @@ export default function App() {
     }
   };
 
+  const handleMoveTrackToFolder = (trackId, folderId) => {
+  setTracks((prev) =>
+    prev.map((track) =>
+      track.id === trackId ? { ...track, folderId: folderId || null } : track
+    )
+  );
+};
+
   const handleSelectTrack = (trackId) => {
     const index = tracks.findIndex((t) => t.id === trackId);
     setCurrentTime(0);
@@ -536,11 +544,13 @@ export default function App() {
                     <TrackCard
                       key={track.id}
                       track={resolveTrackCover(track)}
+                      folders={folders}
                       isCurrent={currentTrack && track.id === currentTrack.id}
                       isLiked={likedIds.includes(track.id)}
                       onSelect={handleSelectTrack}
                       onToggleLike={toggleLike}
                       onDelete={handleDeleteTrack}
+                      onMoveToFolder={handleMoveTrackToFolder}
                     />
                   ))}
                 </div>

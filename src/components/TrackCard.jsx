@@ -2,11 +2,13 @@ import React from "react";
 
 export default function TrackCard({
   track,
+  folders = [],
   isCurrent,
   isLiked,
   onSelect,
   onToggleLike,
   onDelete,
+  onMoveToFolder,
 }) {
   return (
     <div
@@ -49,6 +51,30 @@ export default function TrackCard({
           </button>
         </div>
       </div>
+
+      {onMoveToFolder && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="mt-3 pt-2.5 border-t border-zinc-800 flex items-center justify-between gap-2"
+        >
+          <span className="text-xs text-zinc-400 shrink-0">المجلد:</span>
+          <select
+            value={track.folderId || ""}
+            onChange={(e) =>
+              onMoveToFolder(track.id, e.target.value ? e.target.value : null)
+            }
+            aria-label={`نقل ${track.title} إلى مجلد`}
+            className="bg-zinc-800 text-xs text-zinc-200 px-2.5 py-1 rounded-lg outline-none focus:ring-2 focus:ring-green-500 max-w-[70%] truncate cursor-pointer"
+          >
+            <option value="">المكتبة العامة</option>
+            {folders.map((folder) => (
+              <option key={folder.id} value={folder.id}>
+                {folder.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </div>
   );
 }
