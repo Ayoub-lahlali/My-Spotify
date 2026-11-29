@@ -14,6 +14,12 @@ import TrackCard from "./components/TrackCard";
 import PlayerBar from "./components/PlayerBar";
 import FoldersManager from "./components/FoldersManager";
 
+const getTrackFolderIds = (track) => {
+  if (Array.isArray(track.folderIds)) return track.folderIds;
+  if (track.folderId) return [track.folderId];
+  return [];
+};
+
 export default function App() {
   const [tracks, setTracks] = useState(() => {
     try {
@@ -337,22 +343,29 @@ export default function App() {
   const handleDeleteFolder = (folderId) => {
     setFolders((prev) => prev.filter((folder) => folder.id !== folderId));
     setTracks((prev) =>
-      prev.map((track) =>
-        track.folderId === folderId ? { ...track, folderId: null } : track
-      )
+      prev.map((track) => {
+        const nextIds = getTrackFolderIds(track).filter((id) => id !== folderId);
+        return { ...track, folderIds: nextIds, folderId: null };
+      })
     );
     if (selectedFolderId === folderId) {
       setSelectedFolderId("ALL");
     }
   };
 
-  const handleMoveTrackToFolder = (trackId, folderId) => {
-  setTracks((prev) =>
-    prev.map((track) =>
-      track.id === trackId ? { ...track, folderId: folderId || null } : track
-    )
-  );
-};
+  const handleToggleTrackFolder = (trackId, folderId) => {
+    setTracks((prev) =>
+      prev.map((track) => {
+        if (track.id !== trackId) return track;
+        const currentIds = getTrackFolderIds(track);
+        const exists = currentIds.includes(folderId);
+        const nextIds = exists
+          ? currentIds.filter((id) => id !== folderId)
+          : [...currentIds, folderId];
+        return { ...track, folderIds: nextIds, folderId: null };
+      })
+    );
+  };
 
   const handleSelectTrack = (trackId) => {
     const index = tracks.findIndex((t) => t.id === trackId);
@@ -405,11 +418,18 @@ export default function App() {
   };
 
   const handleAddTrack = (newTrack, isYouTube, isOfflineLocal) => {
-    const activeFolderId =
-      selectedFolderId !== "ALL" ? selectedFolderId : newTrack.folderId ?? null;
-    const trackWithFolder = { ...newTrack, folderId: activeFolderId };
+    const initialFolderIds =
+      selectedFolderId !== "ALL"
+        ? [selectedFolderId]
+        : getTrackFolderIds(newTrack);
 
-    setTracks((prev) => [trackWithFolder, ...prev]);
+    const trackWithFolders = {
+      ...newTrack,
+      folderIds: initialFolderIds,
+      folderId: null,
+    };
+
+    setTracks((prev) => [trackWithFolders, ...prev]);
     if (isOfflineLocal) {
       setSuccessMsg(
         "تخزن الملف الصوتي في الهاتف بنجاح! يقدر يخدم حتى بلا إنترنت."
@@ -424,15 +444,16 @@ export default function App() {
   };
 
   const handleAddMultipleTracks = (newTracks) => {
-    const activeFolderId = selectedFolderId !== "ALL" ? selectedFolderId : null;
-    const tracksWithFolder = newTracks.map((t) => ({
+    const baseFolderIds = selectedFolderId !== "ALL" ? [selectedFolderId] : [];
+    const tracksWithFolders = newTracks.map((t) => ({
       ...t,
-      folderId: t.folderId ?? activeFolderId,
+      folderIds: Array.from(new Set([...getTrackFolderIds(t), ...baseFolderIds])),
+      folderId: null,
     }));
 
-    setTracks((prev) => [...tracksWithFolder, ...prev]);
+    setTracks((prev) => [...tracksWithFolders, ...prev]);
     setSuccessMsg(
-      `تم حفظ ${tracksWithFolder.length} ملفات صوتية في الهاتف بنجاح! يقدرو يخدمو بلا إنترنت.`
+      `تم حفظ ${tracksWithFolders.length} ملفات صوتية في الهاتف بنجاح! يقدرو يخدمو بلا إنترنت.`
     );
   };
 
@@ -461,10 +482,11 @@ export default function App() {
       track.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       track.artist.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesTab = activeTab === "home" || likedIds.includes(track.id);
+    const trackFolders = getTrackFolderIds(track);
     const matchesFolder =
       activeTab !== "home" ||
       selectedFolderId === "ALL" ||
-      track.folderId === selectedFolderId;
+      trackFolders.includes(selectedFolderId);
 
     return matchesSearch && matchesTab && matchesFolder;
   });
@@ -550,7 +572,7 @@ export default function App() {
                       onSelect={handleSelectTrack}
                       onToggleLike={toggleLike}
                       onDelete={handleDeleteTrack}
-                      onMoveToFolder={handleMoveTrackToFolder}
+                      onToggleFolder={handleToggleTrackFolder}
                     />
                   ))}
                 </div>

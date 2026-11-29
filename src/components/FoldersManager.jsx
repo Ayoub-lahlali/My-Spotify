@@ -33,7 +33,11 @@ export default function FoldersManager({
   };
 
   const countInFolder = (id) =>
-    tracks.filter((track) => track.folderId === id).length;
+    tracks.filter((track) =>
+      Array.isArray(track.folderIds)
+        ? track.folderIds.includes(id)
+        : track.folderId === id
+    ).length;
 
   return (
     <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-4 mb-6">

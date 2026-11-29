@@ -8,8 +8,14 @@ export default function TrackCard({
   onSelect,
   onToggleLike,
   onDelete,
-  onMoveToFolder,
+  onToggleFolder,
 }) {
+  const assignedFolderIds = Array.isArray(track.folderIds)
+    ? track.folderIds
+    : track.folderId
+    ? [track.folderId]
+    : [];
+
   return (
     <div
       onClick={() => onSelect(track.id)}
@@ -52,27 +58,32 @@ export default function TrackCard({
         </div>
       </div>
 
-      {onMoveToFolder && (
+      {onToggleFolder && folders.length > 0 && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="mt-3 pt-2.5 border-t border-zinc-800 flex items-center justify-between gap-2"
+          className="mt-3 pt-2.5 border-t border-zinc-800"
         >
-          <span className="text-xs text-zinc-400 shrink-0">المجلد:</span>
-          <select
-            value={track.folderId || ""}
-            onChange={(e) =>
-              onMoveToFolder(track.id, e.target.value ? e.target.value : null)
-            }
-            aria-label={`نقل ${track.title} إلى مجلد`}
-            className="bg-zinc-800 text-xs text-zinc-200 px-2.5 py-1 rounded-lg outline-none focus:ring-2 focus:ring-green-500 max-w-[70%] truncate cursor-pointer"
-          >
-            <option value="">المكتبة العامة</option>
-            {folders.map((folder) => (
-              <option key={folder.id} value={folder.id}>
-                {folder.name}
-              </option>
-            ))}
-          </select>
+          <span className="block text-xs text-zinc-400 mb-1.5">المجلدات:</span>
+          <div className="flex flex-wrap gap-1.5">
+            {folders.map((folder) => {
+              const isInFolder = assignedFolderIds.includes(folder.id);
+              return (
+                <button
+                  key={folder.id}
+                  type="button"
+                  onClick={() => onToggleFolder(track.id, folder.id)}
+                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer border ${
+                    isInFolder
+                      ? "bg-green-500/20 border-green-500 text-green-300"
+                      : "bg-zinc-800 border-zinc-700 text-zinc-300 hover:border-zinc-500"
+                  }`}
+                >
+                  {isInFolder ? "✓ " : "+ "}
+                  {folder.name}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
