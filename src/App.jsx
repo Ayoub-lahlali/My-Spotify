@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { initialTracks } from "./data/tracks";
 import { getYouTubeId } from "./utils/youtube";
+import { loadFolders, saveFolders } from "./utils/foldersStorage";
 import {
   deleteAudioFile,
   deleteCoverImage,
@@ -11,6 +12,7 @@ import Sidebar from "./components/Sidebar";
 import AddTrackForm from "./components/AddTrackForm";
 import TrackCard from "./components/TrackCard";
 import PlayerBar from "./components/PlayerBar";
+import FoldersManager from "./components/FoldersManager";
 
 export default function App() {
   const [tracks, setTracks] = useState(() => {
@@ -25,6 +27,9 @@ export default function App() {
     } catch (_) {}
     return initialTracks;
   });
+
+  const [folders, setFolders] = useState(() => loadFolders());
+  const [selectedFolderId, setSelectedFolderId] = useState("ALL");
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -84,6 +89,10 @@ export default function App() {
       localStorage.setItem("my_spotify_tracks", JSON.stringify(tracks));
     } catch (_) {}
   }, [tracks]);
+
+  useEffect(() => {
+    saveFolders(folders);
+  }, [folders]);
 
   useEffect(() => {
     try {
@@ -219,7 +228,6 @@ export default function App() {
   }, [ytReady]);
 
   useEffect(() => {
-
     const player = ytPlayerRef.current;
 
     if (currentYtId) {
@@ -312,9 +320,30 @@ export default function App() {
 
   const handleGoHome = () => {
     setActiveTab("home");
+    setSelectedFolderId("ALL");
     setSearchQuery("");
     setFormError("");
     setSuccessMsg("");
+  };
+
+  const handleCreateFolder = (name) => {
+    const newFolder = {
+      id: `folder-${Date.now()}`,
+      name,
+    };
+    setFolders((prev) => [...prev, newFolder]);
+  };
+
+  const handleDeleteFolder = (folderId) => {
+    setFolders((prev) => prev.filter((folder) => folder.id !== folderId));
+    setTracks((prev) =>
+      prev.map((track) =>
+        track.folderId === folderId ? { ...track, folderId: null } : track
+      )
+    );
+    if (selectedFolderId === folderId) {
+      setSelectedFolderId("ALL");
+    }
   };
 
   const handleSelectTrack = (trackId) => {
@@ -368,7 +397,11 @@ export default function App() {
   };
 
   const handleAddTrack = (newTrack, isYouTube, isOfflineLocal) => {
-    setTracks((prev) => [newTrack, ...prev]);
+    const activeFolderId =
+      selectedFolderId !== "ALL" ? selectedFolderId : newTrack.folderId ?? null;
+    const trackWithFolder = { ...newTrack, folderId: activeFolderId };
+
+    setTracks((prev) => [trackWithFolder, ...prev]);
     if (isOfflineLocal) {
       setSuccessMsg(
         "تخزن الملف الصوتي في الهاتف بنجاح! يقدر يخدم حتى بلا إنترنت."
@@ -383,9 +416,15 @@ export default function App() {
   };
 
   const handleAddMultipleTracks = (newTracks) => {
-    setTracks((prev) => [...newTracks, ...prev]);
+    const activeFolderId = selectedFolderId !== "ALL" ? selectedFolderId : null;
+    const tracksWithFolder = newTracks.map((t) => ({
+      ...t,
+      folderId: t.folderId ?? activeFolderId,
+    }));
+
+    setTracks((prev) => [...tracksWithFolder, ...prev]);
     setSuccessMsg(
-      `تم حفظ ${newTracks.length} ملفات صوتية في الهاتف بنجاح! يقدرو يخدمو بلا إنترنت.`
+      `تم حفظ ${tracksWithFolder.length} ملفات صوتية في الهاتف بنجاح! يقدرو يخدمو بلا إنترنت.`
     );
   };
 
@@ -414,7 +453,12 @@ export default function App() {
       track.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       track.artist.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesTab = activeTab === "home" || likedIds.includes(track.id);
-    return matchesSearch && matchesTab;
+    const matchesFolder =
+      activeTab !== "home" ||
+      selectedFolderId === "ALL" ||
+      track.folderId === selectedFolderId;
+
+    return matchesSearch && matchesTab && matchesFolder;
   });
 
   return (
@@ -472,6 +516,17 @@ export default function App() {
                   className="bg-zinc-800 text-sm text-white placeholder-zinc-400 px-4 py-2 rounded-full outline-none focus:ring-2 focus:ring-green-500 w-full sm:w-72"
                 />
               </div>
+
+              {activeTab === "home" && (
+                <FoldersManager
+                  folders={folders}
+                  tracks={tracks}
+                  selectedFolderId={selectedFolderId}
+                  onSelectFolder={setSelectedFolderId}
+                  onCreateFolder={handleCreateFolder}
+                  onDeleteFolder={handleDeleteFolder}
+                />
+              )}
 
               {filteredTracks.length === 0 ? (
                 <p className="text-zinc-400 mt-10">لا توجد نتائج مطابقة.</p>
