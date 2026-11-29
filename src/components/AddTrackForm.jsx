@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { DEFAULT_COVER, getYouTubeId } from "../utils/youtube";
 import { saveAudioFile, saveCoverImage } from "../utils/audioStorage";
 
@@ -16,11 +16,21 @@ export default function AddTrackForm({
   const [mediaUrl, setMediaUrl] = useState("");
   const [audioFiles, setAudioFiles] = useState([]);
   const [coverFile, setCoverFile] = useState(null);
-  const [coverUrl, setCoverUrl] = useState("");
+  const [coverPreview, setCoverPreview] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
   const isBulkMode = audioFiles.length > 1;
   const singleAudioFile = audioFiles.length === 1 ? audioFiles[0] : null;
+
+  useEffect(() => {
+    if (!coverFile) {
+      setCoverPreview("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(coverFile);
+    setCoverPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [coverFile]);
 
   const handleAudioChange = (e) => {
     const files = Array.from(e.target.files || []);
@@ -35,9 +45,6 @@ export default function AddTrackForm({
   const handleCoverFileChange = (e) => {
     const file = e.target.files?.[0] || null;
     setCoverFile(file);
-    if (file) {
-      setCoverUrl("");
-    }
   };
 
   const handleSubmit = async (e) => {
@@ -46,7 +53,6 @@ export default function AddTrackForm({
     setSuccessMsg("");
 
     const trimmedUrl = mediaUrl.trim();
-    const trimmedCoverUrl = coverUrl.trim();
 
     if (audioFiles.length === 0 && !trimmedUrl) {
       setFormError(
@@ -91,7 +97,7 @@ export default function AddTrackForm({
             artist: artist.trim() || "ملف من الهاتف",
             album: "Offline Library",
             duration: "03:00",
-            cover: hasLocalCover ? "" : trimmedCoverUrl || DEFAULT_COVER,
+            cover: DEFAULT_COVER,
             hasLocalCover,
             audioUrl: "",
             youtubeId: null,
@@ -125,7 +131,7 @@ export default function AddTrackForm({
           artist: artist.trim(),
           album: ytId ? "YouTube" : "Added by You",
           duration: "03:00",
-          cover: hasLocalCover ? "" : trimmedCoverUrl || autoCover,
+          cover: hasLocalCover ? DEFAULT_COVER : autoCover,
           hasLocalCover,
           audioUrl: trimmedUrl,
           youtubeId: ytId,
@@ -140,7 +146,7 @@ export default function AddTrackForm({
       setMediaUrl("");
       setAudioFiles([]);
       setCoverFile(null);
-      setCoverUrl("");
+      setCoverPreview("");
     } catch (_) {
       setFormError("وقع مشكل أثناء حفظ الملفات محلياً.");
     } finally {
@@ -152,7 +158,7 @@ export default function AddTrackForm({
     <div className="max-w-lg bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6">
       <h2 className="text-2xl font-bold mb-1">إضافة أغنية جديدة</h2>
       <p className="text-sm text-zinc-400 mb-5">
-        اختار ملف صوتي أو عدة ملفات من الهاتف مع صورة غلاف محلية، أو لصق رابط.
+        اختار ملف صوتي أو عدة ملفات من الهاتف مع صورة غلاف من الهاتف، أو لصق رابط.
       </p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -178,7 +184,7 @@ export default function AddTrackForm({
 
         <div>
           <label className="block text-sm text-zinc-300 mb-1">
-            صورة الغلاف من الهاتف (اختياري - تشتغل بلا إنترنت)
+            صورة الغلاف من الهاتف (تشتغل بلا إنترنت)
           </label>
           <input
             type="file"
@@ -187,9 +193,18 @@ export default function AddTrackForm({
             className="w-full bg-zinc-800 text-sm text-zinc-200 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-zinc-700 file:text-white file:font-semibold hover:file:bg-zinc-600 rounded-lg p-1.5 cursor-pointer"
           />
           {coverFile && (
-            <p className="text-xs text-green-400 mt-1">
-              الصورة المختارة: {coverFile.name}
-            </p>
+            <div className="flex items-center gap-3 mt-2">
+              {coverPreview && (
+                <img
+                  src={coverPreview}
+                  alt="معاينة الغلاف"
+                  className="w-12 h-12 rounded-lg object-cover border border-zinc-700"
+                />
+              )}
+              <p className="text-xs text-green-400">
+                الصورة المختارة: {coverFile.name}
+              </p>
+            </div>
           )}
         </div>
 
@@ -234,21 +249,6 @@ export default function AddTrackForm({
             className="w-full bg-zinc-800 disabled:opacity-50 text-white px-4 py-2.5 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
           />
         </div>
-
-        {!coverFile && (
-          <div>
-            <label className="block text-sm text-zinc-300 mb-1">
-              أو رابط صورة الغلاف (اختياري)
-            </label>
-            <input
-              type="url"
-              value={coverUrl}
-              onChange={(e) => setCoverUrl(e.target.value)}
-              placeholder="https://images.unsplash.com/..."
-              className="w-full bg-zinc-800 text-white px-4 py-2.5 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
-            />
-          </div>
-        )}
 
         {formError && (
           <p className="text-sm text-red-400 bg-red-950/50 border border-red-800/60 px-3 py-2 rounded-lg">
